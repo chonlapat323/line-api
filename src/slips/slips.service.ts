@@ -413,10 +413,8 @@ export class SlipsService {
     });
     await this.logAudit(params.id, 'approve', params.adminId, { slipStatus: submission.slipStatus, amount: submission.amount }, { slipStatus: 'approved', amount });
 
-    await Promise.all([
-      this.sendToLine(submission.id, submission.userId, submission.slipUrl, submission.shopName, amount, submission.details ?? undefined),
-      this.applyDebtDeduction(submission.id, submission.userId, amount, params.adminId),
-    ]);
+    // ไม่ส่งสลิปเข้า LINE ตอนอนุมัติแล้ว (ส่งครั้งเดียวตอนเซลส่งสลิป)
+    await this.applyDebtDeduction(submission.id, submission.userId, amount, params.adminId);
 
     return updated;
   }
