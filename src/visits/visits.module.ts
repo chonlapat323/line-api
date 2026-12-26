@@ -1,4 +1,5 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
+import { VisitUploadTraceMiddleware } from './visit-upload-trace.middleware';
 import { VisitsController } from './visits.controller';
 import { VisitsService } from './visits.service';
 import { PrismaModule } from '../prisma/prisma.module';
@@ -13,4 +14,8 @@ import { ShopContactsModule } from '../shop-contacts/shop-contacts.module';
   controllers: [VisitsController],
   providers: [VisitsService],
 })
-export class VisitsModule {}
+export class VisitsModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(VisitUploadTraceMiddleware).forRoutes({ path: 'visits', method: RequestMethod.POST });
+  }
+}

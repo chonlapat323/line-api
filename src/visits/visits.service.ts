@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import * as fs from 'fs';
 import * as path from 'path';
 import { PrismaService } from '../prisma/prisma.service';
 import { LineService } from '../line/line.service';
@@ -40,35 +41,56 @@ export class VisitsService {
     transRef?: string | null;
     confirmNewShop?: boolean;
     requestId?: string;
+    clientRequestId?: string | null;
   }) {
     const requestId = params.requestId;
+    const clientRequestId = params.clientRequestId || null;
     const appUrl = process.env.APP_URL || 'http://localhost:3002';
     const imageUrls = params.files.map((f) => `${appUrl}/uploads/line/${f.filename}`);
 
+    // The app retries automatically when the connection drops. If the first attempt actually
+    // reached us (only the answer got lost), answer the retry with the trip already saved
+    // instead of creating it — and sending it to Sheets/LINE — a second time.
+    if (clientRequestId) {
+      const existing = await this.prisma.visitRecord.findUnique({ where: { clientRequestId } });
+      if (existing) return this.duplicateResult(existing, params.userId, params.files, requestId);
+    }
+
     let t = Date.now();
     visitTrace('db_insert_start', { requestId });
-    const record = await (this.prisma.visitRecord.create as any)({
-      data: {
-        userId: params.userId,
-        shopName: params.shopName,
-        province: params.province,
-        district: params.district || null,
-        shopNote: params.shopNote || null,
-        shopPhone: params.shopPhone || null,
-        latitude: params.latitude,
-        longitude: params.longitude,
-        tripType: params.tripType || null,
-        customerType: params.customerType,
-        visitType: params.visitType || null,
-        result: params.result || null,
-        details: params.details || null,
-        orderAmount: params.orderAmount ?? null,
-        imageUrls,
-        slipUrl: params.slipUrl ?? null,
-        slipStatus: params.slipStatus ?? null,
-        transRef: params.transRef ?? null,
-      },
-    });
+    let record: any;
+    try {
+      record = await (this.prisma.visitRecord.create as any)({
+        data: {
+          userId: params.userId,
+          shopName: params.shopName,
+          province: params.province,
+          district: params.district || null,
+          shopNote: params.shopNote || null,
+          shopPhone: params.shopPhone || null,
+          latitude: params.latitude,
+          longitude: params.longitude,
+          tripType: params.tripType || null,
+          customerType: params.customerType,
+          visitType: params.visitType || null,
+          result: params.result || null,
+          details: params.details || null,
+          orderAmount: params.orderAmount ?? null,
+          imageUrls,
+          slipUrl: params.slipUrl ?? null,
+          slipStatus: params.slipStatus ?? null,
+          transRef: params.transRef ?? null,
+          clientRequestId,
+        },
+      });
+    } catch (e: any) {
+      // Two attempts with the same id raced each other: the other one won, return its trip.
+      if (clientRequestId && e?.code === 'P2002') {
+        const existing = await this.prisma.visitRecord.findUnique({ where: { clientRequestId } });
+        if (existing) return this.duplicateResult(existing, params.userId, params.files, requestId);
+      }
+      throw e;
+    }
     visitTrace('db_insert_done', { requestId, durationMs: Date.now() - t, visitId: record.id });
 
     if (params.confirmNewShop) {
@@ -196,6 +218,18 @@ export class VisitsService {
     visitTrace('line_push_done', { requestId, durationMs: Date.now() - t, lineResult });
 
     return { record, lineResult };
+  }
+
+  /** Answer for a retried upload whose trip is already saved. Drops the retry's duplicate image files. */
+  private duplicateResult(existing: any, userId: string, files: Express.Multer.File[], requestId?: string) {
+    if (existing.userId !== userId) {
+      throw new ConflictException('รหัสคำขอซ้ำกับรายการอื่น กรุณาลองใหม่');
+    }
+    for (const f of files ?? []) {
+      if (f?.path) fs.promises.unlink(f.path).catch(() => {});
+    }
+    visitTrace('duplicate_request', { requestId, visitId: existing.id, clientRequestId: existing.clientRequestId });
+    return { record: existing, lineResult: null, duplicate: true };
   }
 
   async findAll(params: {

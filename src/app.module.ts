@@ -13,8 +13,9 @@ import { SlipsModule } from './slips/slips.module';
 import { BankAccountsModule } from './bank-accounts/bank-accounts.module';
 import { FlowAccountModule } from './flowaccount/flowaccount.module';
 import { ShopContactsModule } from './shop-contacts/shop-contacts.module';
+import { ClientLogsModule } from './client-logs/client-logs.module';
 
 @Module({
-  imports: [PrismaModule, AuthModule, UsersModule, LineModule, SettingsModule, VisitsModule, GoogleModule, CommissionPaymentsModule, CommissionAdjustmentsModule, RolesModule, SlipsModule, BankAccountsModule, FlowAccountModule, ShopContactsModule],
+  imports: [PrismaModule, AuthModule, UsersModule, LineModule, SettingsModule, VisitsModule, GoogleModule, CommissionPaymentsModule, CommissionAdjustmentsModule, RolesModule, SlipsModule, BankAccountsModule, FlowAccountModule, ShopContactsModule, ClientLogsModule],
 })
 export class AppModule {}

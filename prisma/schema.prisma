@@ -184,6 +184,7 @@ model VisitRecord {
   transRef     String?
   approvedBy   String?
   approvedAt   DateTime?
+  clientRequestId String? @unique // รหัสคำขอจากแอป กันบันทึกทริปซ้ำเมื่อแอปส่งซ้ำ
   createdAt    DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id])

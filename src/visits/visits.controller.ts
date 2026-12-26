@@ -46,8 +46,14 @@ export class VisitsController {
   ) {
     const requestId = genRequestId();
     const startedAt = Date.now();
+    const rawClientId = body?.clientRequestId ?? req.headers?.['x-client-request-id'];
+    const clientRequestId =
+      typeof rawClientId === 'string' && rawClientId.length > 0 && rawClientId.length <= 100 ? rawClientId : null;
     visitTrace('request_received', {
       requestId,
+      clientRequestId,
+      attempt: req.headers?.['x-attempt'],
+      appVersion: req.headers?.['x-app-version'],
       userId: req.user?.id,
       userEmail: req.user?.email,
       shopName: body?.shopName,
@@ -81,6 +87,7 @@ export class VisitsController {
         transRef: body.transRef || null,
         confirmNewShop: body.confirmNewShop === true || body.confirmNewShop === 'true',
         requestId,
+        clientRequestId,
       });
       visitTrace('request_success', {
         requestId,
