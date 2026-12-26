@@ -2,7 +2,7 @@ import { VisitsService } from './visits.service';
 
 jest.mock('../common/visit-trace.util', () => ({ visitTrace: jest.fn(), appendDailyLog: jest.fn() }));
 
-function makeService(existing: any = null, createImpl?: () => any) {
+function makeService(existing: any = null, createImpl?: (...args: any[]) => any) {
   const prisma: any = {
     visitRecord: {
       findUnique: jest.fn().mockResolvedValue(existing),
